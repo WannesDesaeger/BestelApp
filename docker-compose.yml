@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: bestelapp-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bestelapp
+      POSTGRES_USER: bestelapp
+      POSTGRES_PASSWORD: bestelapp
+    ports:
+      - "5432:5432"
+    volumes:
+      - bestelapp-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bestelapp -d bestelapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  bestelapp-postgres-data:

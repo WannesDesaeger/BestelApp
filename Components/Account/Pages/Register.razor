@@ -1,0 +1,89 @@
+@page "/Account/Register"
+@attribute [Authorize(Roles = AppRoles.Admin)]
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using BestelApp.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IUserStore<ApplicationUser> UserStore
+@inject ILogger<Register> Logger
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Register</PageTitle>
+
+<div class="auth-card">
+    <span class="eyebrow">Admin</span>
+    <h1>User registreren</h1>
+    <StatusMessage Message="@Message" />
+    <EditForm Model="Input" method="post" OnValidSubmit="RegisterUser" FormName="register" class="admin-form">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger" role="alert" />
+        <label class="field">
+            <span>Username</span>
+            <InputText @bind-Value="Input.Username" class="form-control" autocomplete="username" aria-required="true" placeholder="bijvoorbeeld: kelner1" />
+            <ValidationMessage For="() => Input.Username" class="text-danger" />
+        </label>
+        <label class="field">
+            <span>Wachtwoord</span>
+            <InputText type="password" @bind-Value="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" placeholder="Wachtwoord" />
+            <ValidationMessage For="() => Input.Password" class="text-danger" />
+        </label>
+        <label class="field">
+            <span>Bevestig wachtwoord</span>
+            <InputText type="password" @bind-Value="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="Wachtwoord opnieuw" />
+            <ValidationMessage For="() => Input.ConfirmPassword" class="text-danger" />
+        </label>
+        <button type="submit" class="btn btn-primary">User aanmaken</button>
+    </EditForm>
+</div>
+
+@code {
+    private IEnumerable<IdentityError>? identityErrors;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string? Message => identityErrors is null ? null : $"Error: {string.Join(", ", identityErrors.Select(error => error.Description))}";
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+    }
+
+    public async Task RegisterUser(EditContext editContext)
+    {
+        var user = new ApplicationUser { EmailConfirmed = true };
+        await UserStore.SetUserNameAsync(user, Input.Username.Trim(), CancellationToken.None);
+        var result = await UserManager.CreateAsync(user, Input.Password);
+
+        if (!result.Succeeded)
+        {
+            identityErrors = result.Errors;
+            return;
+        }
+
+        Logger.LogInformation("Admin created a new user with password.");
+        await UserManager.AddToRoleAsync(user, AppRoles.User);
+        RedirectManager.RedirectTo(ReturnUrl);
+    }
+
+    private sealed class InputModel
+    {
+        [Required]
+        [StringLength(80, MinimumLength = 3)]
+        public string Username { get; set; } = "";
+
+        [Required]
+        [StringLength(100, ErrorMessage = "Het wachtwoord moet minstens {2} en maximaal {1} tekens lang zijn.", MinimumLength = 6)]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+
+        [DataType(DataType.Password)]
+        [Compare("Password", ErrorMessage = "De wachtwoorden komen niet overeen.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}

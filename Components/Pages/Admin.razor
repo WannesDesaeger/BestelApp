@@ -1,0 +1,343 @@
+@page "/admin"
+@attribute [Authorize(Roles = AppRoles.Admin)]
+@implements IDisposable
+
+@inject AdminViewModel Vm
+
+<PageTitle>Beheer</PageTitle>
+
+<div class="admin-shell">
+    <header class="admin-header">
+        <div>
+            <span class="eyebrow">Beheer</span>
+            <h1>Dashboard</h1>
+        </div>
+        <a class="btn btn-outline-primary" href="/order">Bestelpagina</a>
+    </header>
+
+    <nav class="admin-tabs" aria-label="Beheer tabs">
+        <button type="button" class="@Vm.TabButtonClass(AdminTab.RunningOrders)" @onclick="() => Vm.ActiveTab = AdminTab.RunningOrders">
+            Lopende bestellingen
+            <span>@Vm.RunningOrders.Count</span>
+        </button>
+        <button type="button" class="@Vm.TabButtonClass(AdminTab.CompletedOrders)" @onclick="() => Vm.ActiveTab = AdminTab.CompletedOrders">
+            Afgeronde bestellingen
+            <span>@Vm.CompletedOrders.Count</span>
+        </button>
+        <button type="button" class="@Vm.TabButtonClass(AdminTab.Products)" @onclick="() => Vm.ActiveTab = AdminTab.Products">
+            Producten
+            <span>@Vm.Products.Count</span>
+        </button>
+        <button type="button" class="@Vm.TabButtonClass(AdminTab.Users)" @onclick="() => Vm.ActiveTab = AdminTab.Users">
+            Users registreren
+        </button>
+        <button type="button" class="@Vm.TabButtonClass(AdminTab.ManualOrder)" @onclick="() => Vm.ActiveTab = AdminTab.ManualOrder">
+            Bestelling aanmaken
+        </button>
+    </nav>
+
+    @switch (Vm.ActiveTab)
+    {
+        case AdminTab.RunningOrders:
+            <section class="admin-section admin-pane">
+                <div class="section-title">
+                    <h2>Lopende bestellingen</h2>
+                    <span>@Vm.RunningOrders.Count open</span>
+                </div>
+                <div class="postit-board">
+                    @foreach (var order in Vm.RunningOrders)
+                    {
+                        <article class="postit-note">
+                            <div class="postit-pin"></div>
+                            <div class="order-card-head">
+                                <strong>#@order.Id</strong>
+                                <span>@AdminViewModel.Money(order.Total)</span>
+                            </div>
+                            <div class="order-person">@AdminViewModel.DisplayUser(order)</div>
+                            <div class="order-time">@AdminViewModel.LocalTime(order.CreatedAt)</div>
+                            @if (!string.IsNullOrWhiteSpace(order.Note))
+                            {
+                                <p class="order-note">@order.Note</p>
+                            }
+                            <ul class="order-items">
+                                @foreach (var item in order.Items)
+                                {
+                                    <li><span>@item.Quantity x @item.ProductName</span><span>@AdminViewModel.Money(item.LineTotal)</span></li>
+                                }
+                            </ul>
+                            <div class="order-actions">
+                                <button class="icon-btn complete" type="button" title="Bestelling compleet" aria-label="Bestelling compleet" @onclick="() => Vm.CompleteOrderAsync(order.Id)">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
+                                </button>
+                                <div class="row-actions">
+                                    <button class="icon-btn edit" type="button" title="Bewerk bestelling" aria-label="Bewerk bestelling" @onclick="() => Vm.StartEditOrderAsync(order.Id)">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11-4-4L4 16v4zM14 6l4 4"/></svg>
+                                    </button>
+                                    <button class="icon-btn delete" type="button" title="Verwijder bestelling" aria-label="Verwijder bestelling" @onclick="() => Vm.DeleteOrderAsync(order.Id)">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12M9 7V5h6v2m-7 3l1 9h6l1-9"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    }
+                    @if (!Vm.RunningOrders.Any())
+                    {
+                        <p class="empty-state">Geen lopende bestellingen.</p>
+                    }
+                </div>
+            </section>
+            break;
+
+        case AdminTab.CompletedOrders:
+            <section class="admin-section admin-pane">
+                <div class="section-title">
+                    <h2>Afgeronde bestellingen</h2>
+                    <div class="section-actions">
+                        <span>@Vm.CompletedOrders.Count klaar</span>
+                        <a class="btn btn-primary btn-sm" href="/admin/export/completed-orders">Export to Excel</a>
+                    </div>
+                </div>
+                <div class="grid-wrap">
+                    <table class="orders-table">
+                        <thead>
+                            <tr>
+                                <th>Order</th>
+                                <th>Gebruiker</th>
+                                <th>Aangemaakt</th>
+                                <th>Opmerking</th>
+                                <th>Items</th>
+                                <th>Totaal</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var order in Vm.CompletedOrders)
+                            {
+                                <tr>
+                                    <td>#@order.Id</td>
+                                    <td>@AdminViewModel.DisplayUser(order)</td>
+                                    <td>@AdminViewModel.LocalTime(order.CreatedAt)</td>
+                                    <td>@(string.IsNullOrWhiteSpace(order.Note) ? "-" : order.Note)</td>
+                                    <td>@string.Join(", ", order.Items.Select(item => $"{item.Quantity}x {item.ProductName}"))</td>
+                                    <td>@AdminViewModel.Money(order.Total)</td>
+                                    <td>
+                                        <button class="icon-btn delete small" type="button" title="Verwijder bestelling" aria-label="Verwijder bestelling" @onclick="() => Vm.DeleteOrderAsync(order.Id)">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12M9 7V5h6v2m-7 3l1 9h6l1-9"/></svg>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                            @if (!Vm.CompletedOrders.Any())
+                            {
+                                <tr>
+                                    <td colspan="7">Nog geen afgeronde bestellingen.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            break;
+
+        case AdminTab.Products:
+            <section class="admin-section admin-pane">
+                <div class="section-title">
+                    <h2>Producten</h2>
+                    <span>@Vm.Products.Count totaal</span>
+                </div>
+                <div class="split-pane">
+                    <EditForm Model="Vm.ProductForm" OnValidSubmit="Vm.SaveProductAsync" class="admin-form form-panel">
+                        <DataAnnotationsValidator />
+                        <ValidationSummary />
+                        <label class="field">
+                            <span>Productnaam</span>
+                            <InputText class="form-control" placeholder="Bijvoorbeeld: Cola" @bind-Value="Vm.ProductForm.Name" />
+                        </label>
+                        <label class="field">
+                            <span>Prijs in euro</span>
+                            <div class="money-input">
+                                <span>EUR</span>
+                                <InputNumber class="form-control" step="0.10" placeholder="0,00" @bind-Value="Vm.ProductForm.Price" />
+                            </div>
+                            <small>Gebruik bedragen zoals 2,50 of 6,00.</small>
+                        </label>
+                        <label class="field">
+                            <span>Categorie</span>
+                            <InputSelect class="form-select" @bind-Value="Vm.ProductForm.Category">
+                                @foreach (var category in Enum.GetValues<ProductCategory>())
+                                {
+                                    <option value="@category">@AdminViewModel.CategoryLabel(category)</option>
+                                }
+                            </InputSelect>
+                        </label>
+                        <label class="field">
+                            <span>Korte omschrijving</span>
+                            <InputTextArea class="form-control" placeholder="Optioneel, bijvoorbeeld formaat of extra info" @bind-Value="Vm.ProductForm.Description" />
+                        </label>
+                        <label class="form-check">
+                            <InputCheckbox class="form-check-input" @bind-Value="Vm.ProductForm.IsActive" />
+                            <span class="form-check-label">Actief</span>
+                        </label>
+                        @if (!string.IsNullOrWhiteSpace(Vm.ProductMessage))
+                        {
+                            <div class="status-line">@Vm.ProductMessage</div>
+                        }
+                        <div class="form-actions">
+                            <button class="btn btn-primary" type="submit">@(Vm.IsEditingProduct ? "Product bewaren" : "Product toevoegen")</button>
+                            @if (Vm.IsEditingProduct)
+                            {
+                                <button class="btn btn-outline-secondary" type="button" @onclick="Vm.ResetProductForm">Annuleer</button>
+                            }
+                        </div>
+                    </EditForm>
+
+                    <div class="product-admin-list">
+                        @foreach (var product in Vm.Products)
+                        {
+                            <div class="product-admin-row">
+                                <div>
+                                    <strong>@product.Name</strong>
+                                    <span>@AdminViewModel.CategoryLabel(product.Category) - @AdminViewModel.Money(product.Price) - @(product.IsActive ? "Actief" : "Inactief")</span>
+                                </div>
+                                <div class="row-actions">
+                                    <button class="icon-btn edit small" type="button" title="Bewerk product" aria-label="Bewerk product" @onclick="() => Vm.EditProduct(product)">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l11-11-4-4L4 16v4zM14 6l4 4"/></svg>
+                                    </button>
+                                    <button class="icon-btn delete small" type="button" title="Verwijder product" aria-label="Verwijder product" @onclick="() => Vm.DeleteProductAsync(product.Id)">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12M9 7V5h6v2m-7 3l1 9h6l1-9"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </section>
+            break;
+
+        case AdminTab.Users:
+            <section class="admin-section admin-pane narrow-pane">
+                <div class="section-title">
+                    <h2>Nieuwe user</h2>
+                    <span>Admin only</span>
+                </div>
+                <EditForm Model="Vm.UserForm" OnValidSubmit="Vm.CreateUserAsync" class="admin-form form-panel">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+                    <InputText class="form-control" placeholder="Username" @bind-Value="Vm.UserForm.Username" />
+                    <InputText class="form-control" placeholder="Wachtwoord" type="password" @bind-Value="Vm.UserForm.Password" />
+                    <button class="btn btn-primary" type="submit">User aanmaken</button>
+                    @if (!string.IsNullOrWhiteSpace(Vm.UserMessage))
+                    {
+                        <div class="status-line">@Vm.UserMessage</div>
+                    }
+                </EditForm>
+            </section>
+            break;
+
+        case AdminTab.ManualOrder:
+            <section class="admin-section admin-pane narrow-pane">
+                <div class="section-title">
+                    <h2>Bestelling aanmaken</h2>
+                    <span>Handmatig</span>
+                </div>
+                <div class="admin-form form-panel">
+                    <select class="form-select" @bind="Vm.ManualUserId">
+                        <option value="">Kies gebruiker</option>
+                        @foreach (var user in Vm.Users)
+                        {
+                            <option value="@user.Id">@user.UserName</option>
+                        }
+                    </select>
+                    <textarea class="form-control" rows="2" placeholder="Opmerking (optioneel)" @bind="Vm.ManualNote"></textarea>
+                    <div class="manual-product-list">
+                        @foreach (var product in Vm.Products.Where(product => product.IsActive))
+                        {
+                            <div class="manual-product">
+                                <span>@product.Name - @AdminViewModel.Money(product.Price)</span>
+                                <div class="quantity-control">
+                                    <button type="button" @onclick="() => Vm.ChangeManualQuantity(product.Id, -1)">-</button>
+                                    <span>@Vm.ManualCart.GetValueOrDefault(product.Id)</span>
+                                    <button type="button" @onclick="() => Vm.ChangeManualQuantity(product.Id, 1)">+</button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <button class="btn btn-primary" type="button" @onclick="Vm.CreateManualOrderAsync">Maak bestelling (@AdminViewModel.Money(Vm.ManualTotal))</button>
+                    @if (!string.IsNullOrWhiteSpace(Vm.ManualMessage))
+                    {
+                        <div class="status-line">@Vm.ManualMessage</div>
+                    }
+                </div>
+            </section>
+            break;
+    }
+</div>
+
+@if (Vm.OrderEditForm is not null)
+{
+    <div class="modal-backdrop-soft" @onclick="Vm.CancelEditOrder">
+        <section class="order-edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-order-title" @onclick:stopPropagation>
+            <header class="modal-header-clean">
+                <div>
+                    <span class="eyebrow">Bestelling wijzigen</span>
+                    <h2 id="edit-order-title">Order #@Vm.OrderEditForm.OrderId</h2>
+                </div>
+                <button class="icon-btn neutral" type="button" title="Sluiten" aria-label="Sluiten" @onclick="Vm.CancelEditOrder">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+            </header>
+
+            <div class="modal-body-clean">
+                <label class="field">
+                    <span>Opmerking</span>
+                    <textarea class="form-control" rows="2" placeholder="Opmerking (optioneel)" @bind="Vm.OrderEditForm.Note"></textarea>
+                </label>
+
+                <div class="edit-order-lines modal-lines">
+                    @foreach (var line in Vm.OrderEditForm.Lines)
+                    {
+                        <div class="edit-order-line">
+                            <div>
+                                <strong>@line.ProductName</strong>
+                                <span>@AdminViewModel.CategoryLabel(line.ProductCategory) - @AdminViewModel.Money(line.UnitPrice)</span>
+                            </div>
+                            <div class="quantity-control">
+                                <button type="button" @onclick="() => Vm.ChangeEditOrderQuantity(line.ProductId, -1)">-</button>
+                                <span>@line.Quantity</span>
+                                <button type="button" @onclick="() => Vm.ChangeEditOrderQuantity(line.ProductId, 1)">+</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Vm.OrderEditForm.Message))
+                {
+                    <div class="status-line">@Vm.OrderEditForm.Message</div>
+                }
+            </div>
+
+            <footer class="modal-footer-clean">
+                <strong>@AdminViewModel.Money(Vm.OrderEditForm.Total)</strong>
+                <div class="form-actions">
+                    <button class="btn btn-outline-secondary" type="button" @onclick="Vm.CancelEditOrder">Annuleer</button>
+                    <button class="btn btn-primary" type="button" @onclick="Vm.SaveEditedOrderAsync">Bewaren</button>
+                </div>
+            </footer>
+        </section>
+    </div>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Vm.Changed += OnViewModelChangedAsync;
+        await Vm.InitializeAsync();
+    }
+
+    private Task OnViewModelChangedAsync() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Vm.Changed -= OnViewModelChangedAsync;
+    }
+}

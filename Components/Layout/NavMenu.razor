@@ -1,0 +1,62 @@
+@implements IDisposable
+
+@inject NavigationManager NavigationManager
+
+<header class="app-navbar">
+    <a class="brand" href="">
+        <span class="brand-mark">B</span>
+        <span>BestelApp</span>
+    </a>
+
+    <input id="nav-toggle" type="checkbox" title="Navigatie menu" class="nav-toggle" />
+    <label for="nav-toggle" class="nav-toggle-button">
+        <span></span>
+        <span></span>
+        <span></span>
+    </label>
+
+    <nav class="top-nav" onclick="document.getElementById('nav-toggle')?.click()">
+        <NavLink class="nav-link" href="" Match="NavLinkMatch.All">Home</NavLink>
+
+        <AuthorizeView>
+            <Authorized Context="authContext">
+                <NavLink class="nav-link" href="order">Bestellen</NavLink>
+                <AuthorizeView Roles="@AppRoles.Admin">
+                    <Authorized Context="adminContext">
+                        <NavLink class="nav-link" href="admin">Beheer</NavLink>
+                    </Authorized>
+                </AuthorizeView>
+                <NavLink class="nav-link user-link" href="Account/Manage">@authContext.User.Identity?.Name</NavLink>
+                <form action="Account/Logout" method="post" class="logout-form">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="ReturnUrl" value="@currentUrl" />
+                    <button type="submit" class="nav-link logout-button">Logout</button>
+                </form>
+            </Authorized>
+            <NotAuthorized>
+                <NavLink class="nav-link" href="Account/Login">Login</NavLink>
+            </NotAuthorized>
+        </AuthorizeView>
+    </nav>
+</header>
+
+@code {
+    private string? currentUrl;
+
+    protected override void OnInitialized()
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+}

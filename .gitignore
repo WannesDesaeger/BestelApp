@@ -1,0 +1,13 @@
+.dotnet_home/
+.nuget/
+.vs/
+.publish/
+bin/
+obj/
+Data/app.db
+Data/app.db-*
+Data/Keys/
+.run*.log
+*.user
+*.suo
+*.sqlite

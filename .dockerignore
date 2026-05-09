@@ -1,0 +1,14 @@
+.git
+.vs
+.dotnet_home
+.nuget
+.publish
+bin
+obj
+Data/app.db
+Data/app.db-shm
+Data/app.db-wal
+Data/Keys
+.run.log
+.run.err.log
+*.user

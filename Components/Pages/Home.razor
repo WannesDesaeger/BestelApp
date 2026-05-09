@@ -1,0 +1,26 @@
+@page "/"
+@using BestelApp.Data
+
+<PageTitle>Home</PageTitle>
+
+<div class="home-panel">
+    <span class="eyebrow">Lokaal bestellen</span>
+    <h1>BestelApp</h1>
+    <p>Log in om mobiel bestellingen te plaatsen of beheer als admin producten, users en orders.</p>
+    <div class="home-actions">
+        <AuthorizeView>
+            <Authorized Context="authContext">
+                <a class="btn btn-primary" href="/order">Open bestelpagina</a>
+                <AuthorizeView Roles="@AppRoles.Admin">
+                    <Authorized Context="adminContext">
+                    <a class="btn btn-outline-primary" href="/admin">Open beheer</a>
+                    </Authorized>
+                </AuthorizeView>
+            </Authorized>
+            <NotAuthorized>
+                <a class="btn btn-primary" href="/Account/Login">Inloggen</a>
+            </NotAuthorized>
+        </AuthorizeView>
+    </div>
+    <p class="credentials-note">Development admin: <strong>admin</strong> / <strong>Admin123!</strong></p>
+</div>

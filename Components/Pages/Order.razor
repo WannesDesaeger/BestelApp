@@ -1,0 +1,106 @@
+@page "/order"
+@attribute [Authorize]
+
+@inject OrderViewModel Vm
+
+<PageTitle>Bestellen</PageTitle>
+
+<div class="order-shell">
+    <header class="mobile-header">
+        <div>
+            <span class="eyebrow">Bestellen</span>
+            <h1>Producten</h1>
+        </div>
+        <a class="admin-shortcut" href="/admin">Admin</a>
+    </header>
+
+    <div class="mobile-tools">
+        <input class="form-control search-input" placeholder="Zoek product..." @bind="Vm.SearchText" @bind:event="oninput" />
+        <div class="category-tabs" role="tablist">
+            <button type="button" class="@Vm.CategoryButtonClass(null)" @onclick="() => Vm.SelectedCategory = null">Alles</button>
+            @foreach (var category in Enum.GetValues<ProductCategory>())
+            {
+                <button type="button" class="@Vm.CategoryButtonClass(category)" @onclick="() => Vm.SelectedCategory = category">@OrderViewModel.CategoryLabel(category)</button>
+            }
+        </div>
+    </div>
+
+    @if (Vm.IsLoading)
+    {
+        <p class="muted">Producten laden...</p>
+    }
+    else if (!Vm.VisibleProducts.Any())
+    {
+        <p class="empty-state">Geen producten gevonden.</p>
+    }
+    else
+    {
+        <div class="product-list">
+            @foreach (var product in Vm.VisibleProducts)
+            {
+                <article class="product-row">
+                    <div>
+                        <div class="product-title">@product.Name</div>
+                        @if (!string.IsNullOrWhiteSpace(product.Description))
+                        {
+                            <div class="product-description">@product.Description</div>
+                        }
+                        <div class="product-meta">@OrderViewModel.CategoryLabel(product.Category) · @OrderViewModel.Money(product.Price)</div>
+                    </div>
+                    <button class="icon-action add-action" type="button" title="Toevoegen" @onclick="() => Vm.AddToCart(product.Id)">+</button>
+                </article>
+            }
+        </div>
+    }
+</div>
+
+<div class="cart-dock @(Vm.CartOpen ? "cart-open" : "")">
+    <button type="button" class="cart-summary" @onclick="() => Vm.CartOpen = !Vm.CartOpen">
+        <span>@Vm.CartItemCount item(s)</span>
+        <strong>@OrderViewModel.Money(Vm.CartTotal)</strong>
+    </button>
+
+    @if (Vm.CartOpen)
+    {
+        <div class="cart-panel">
+            @if (!Vm.CartLines.Any())
+            {
+                <p class="muted mb-0">Nog geen producten in de bestelling.</p>
+            }
+            else
+            {
+                <div class="cart-lines">
+                    @foreach (var line in Vm.CartLines)
+                    {
+                        <div class="cart-line">
+                            <div>
+                                <strong>@line.Product.Name</strong>
+                                <span>@OrderViewModel.Money(line.Product.Price) per stuk</span>
+                            </div>
+                            <div class="quantity-control">
+                                <button type="button" title="Minder" @onclick="() => Vm.ChangeQuantity(line.Product.Id, -1)">-</button>
+                                <span>@line.Quantity</span>
+                                <button type="button" title="Meer" @onclick="() => Vm.ChangeQuantity(line.Product.Id, 1)">+</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <textarea class="form-control note-input" rows="2" placeholder="Opmerking (optioneel)" @bind="Vm.Note"></textarea>
+
+                @if (!string.IsNullOrWhiteSpace(Vm.StatusMessage))
+                {
+                    <div class="status-line">@Vm.StatusMessage</div>
+                }
+
+                <button class="btn btn-primary w-100 place-order" type="button" disabled="@Vm.IsSubmitting" @onclick="Vm.PlaceOrderAsync">
+                    @(Vm.IsSubmitting ? "Verzenden..." : "Bestelling plaatsen")
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    protected override Task OnInitializedAsync() => Vm.InitializeAsync();
+}
